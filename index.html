@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTI-NLP Dual-Mode Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .risk-color-low { 
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 10px 40px rgba(16, 185, 129, 0.4);
+        }
+        
+        .risk-color-medium { 
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 10px 40px rgba(245, 158, 11, 0.4);
+        }
+        
+        .risk-color-high { 
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 10px 40px rgba(239, 68, 68, 0.4);
+        }
+        
+        .tab-active { 
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        
+        .tab-inactive { 
+            background: white;
+            color: #6b7280;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-inactive:hover {
+            background: #f3f4f6;
+            transform: translateY(-1px);
+        }
+        
+        .animate-pulse-slow {
+            animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .fade-in-up {
+            animation: fadeInUp 0.6s ease-out;
+        }
+        
+        .btn-analyze {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-analyze:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4);
+        }
+        
+        .btn-analyze:active {
+            transform: translateY(0);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+        
+        input:focus {
+            transform: scale(1.01);
+            transition: transform 0.2s ease;
+        }
+        
+        .shield-icon {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <header class="text-center mb-8 fade-in-up">
+            <div class="inline-block mb-4 shield-icon">
+                <div class="text-7xl">🛡️</div>
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black text-white tracking-tight mb-3" style="text-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                CTI Dual-Mode Threat Analyzer
+            </h1>
+            <p class="text-xl text-white opacity-90 font-medium">
+                Advanced URL & CTI Report Analysis Platform
+            </p>
+        </header>
+
+        <!-- Mode Selector Tabs -->
+        <div class="flex gap-4 mb-8 fade-in-up" style="animation-delay: 0.1s;">
+            <button id="tabUrl" data-mode="url" class="p-5 text-center text-lg font-bold flex-grow rounded-xl transition-all duration-300 tab-active">
+                🌐 URL Threat Analysis
+            </button>
+            <button id="tabReport" data-mode="report" class="p-5 text-center text-lg font-bold flex-grow rounded-xl transition-all duration-300 tab-inactive">
+                📊 CTI Report Analysis
+            </button>
+        </div>
+
+        <!-- Input Section -->
+        <div class="glass-effect p-8 rounded-2xl shadow-2xl mb-8 fade-in-up card-hover" style="animation-delay: 0.2s;">
+            <h2 id="inputTitle" class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
+                <span class="mr-3 text-3xl">🎯</span>
+                Enter URL for Analysis
+            </h2>
+            
+            <!-- URL Input Mode -->
+            <div id="urlInputContainer" class="space-y-4">
+                <input type="url" id="urlInput" placeholder="Paste link here (e.g., https://www.suspicious-site.com/login)"
+                       class="w-full p-4 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-300 focus:border-blue-500 transition-all duration-200 text-lg"
+                       value="http://login-verify-paypal.com/update/index.php" required>
+            </div>
+            
+            <!-- CTI Report Input Mode -->
+            <div id="reportInputContainer" class="space-y-4 hidden">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                        <label for="sentimentInput" class="block text-sm font-bold text-gray-700 mb-2 flex items-center">
+                            <span class="mr-2">📈</span> Sentiment Score (0.0 - 1.0)
+                        </label>
+                        <input type="number" id="sentimentInput" placeholder="e.g., 0.75"
+                               min="0" max="1" step="0.01" value="0.75"
+                               class="w-full p-4 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-300 focus:border-blue-500 transition-all duration-200 text-lg" required>
+                        <p class="text-xs text-gray-500 mt-1">Higher = Lower Risk</p>
+                    </div>
+                    <div>
+                        <label for="severityInput" class="block text-sm font-bold text-gray-700 mb-2 flex items-center">
+                            <span class="mr-2">⚠️</span> Severity Level (1 - 5)
+                        </label>
+                        <input type="number" id="severityInput" placeholder="e.g., 4"
+                               min="1" max="5" step="1" value="4"
+                               class="w-full p-4 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-300 focus:border-blue-500 transition-all duration-200 text-lg" required>
+                        <p class="text-xs text-gray-500 mt-1">5 = Maximum Severity</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-center mt-8">
+                <button id="analyzeButton"
+                        class="btn-analyze text-white font-bold py-4 px-12 rounded-xl shadow-lg disabled:opacity-50 flex items-center text-lg">
+                    <span class="mr-2">🔍</span> Analyze Now
+                </button>
+            </div>
+            
+            <div id="loadingIndicator" class="mt-4 text-center text-blue-600 hidden">
+                <svg class="animate-spin h-6 w-6 mr-3 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="font-semibold text-lg">Analyzing Data...</span>
+            </div>
+        </div>
+
+        <!-- Output Dashboard -->
+        <div id="resultsContainer" class="hidden space-y-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 fade-in-up">
+                <!-- Risk Score Card -->
+                <div class="glass-effect p-8 rounded-2xl shadow-2xl flex flex-col justify-center items-center card-hover">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4 flex items-center">
+                        <span class="mr-2">⚡</span> Risk Score
+                    </h3>
+                    <div id="riskScoreDisplay" class="text-7xl font-black p-6 rounded-full text-white shadow-2xl transition-all duration-500 ease-in-out">
+                        0
+                    </div>
+                    <p id="riskLevelText" class="text-base mt-4 font-bold"></p>
+                </div>
+
+                <!-- Classification Card -->
+                <div class="glass-effect p-8 rounded-2xl shadow-2xl md:col-span-2 card-hover">
+                    <h3 class="text-xl font-bold text-gray-700 mb-6 flex items-center">
+                        <span class="mr-2">🎯</span> Detection & Classification
+                    </h3>
+                    <div class="space-y-5">
+                        <div class="flex items-center p-4 bg-gray-50 rounded-xl">
+                            <span class="font-bold w-48 text-gray-600">Detection Status:</span>
+                            <span id="detectionStatus" class="font-black text-2xl text-gray-900"></span>
+                        </div>
+                        <div class="flex items-center p-4 bg-gray-50 rounded-xl">
+                            <span class="font-bold w-48 text-gray-600">Threat Type:</span>
+                            <span id="threatType" class="text-2xl font-black text-blue-600"></span>
+                        </div>
+                        <div class="flex items-center p-4 bg-gray-50 rounded-xl">
+                            <span class="font-bold w-48 text-gray-600">Model Confidence:</span>
+                            <span id="confidence" class="text-xl font-bold text-gray-700"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Section -->
+            <div class="glass-effect p-8 rounded-2xl shadow-2xl fade-in-up card-hover" style="animation-delay: 0.1s;">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                    <span class="mr-3">📊</span> Threat Probability Distribution
+                </h2>
+                <div class="h-96">
+                    <canvas id="threatChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Message Box -->
+        <div id="messageBox" class="fixed top-8 left-1/2 -translate-x-1/2 p-5 rounded-xl text-white font-bold shadow-2xl transition-all duration-300 opacity-0 hidden z-50 text-lg"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000'; 
+        const ALL_THREAT_CATEGORIES = ['DDoS', 'Malware', 'Phishing', 'Ransomware', 'Benign']; 
+        
+        let currentMode = 'url';
+        let myChart = null;
+
+        const RISK_LEVELS = [
+            { score: 0, color: 'risk-color-low', label: '✅ Benign / Safe', text: 'text-green-600' },
+            { score: 30, color: 'risk-color-medium', label: '⚠️ Suspicious / Monitor', text: 'text-yellow-600' },
+            { score: 65, color: 'risk-color-high', label: '🚨 Malicious / High Risk', text: 'text-red-600' }
+        ];
+
+        function getRiskLevel(score) {
+            if (score >= RISK_LEVELS[2].score) return RISK_LEVELS[2];
+            if (score >= RISK_LEVELS[1].score) return RISK_LEVELS[1];
+            return RISK_LEVELS[0];
+        }
+
+        function showMessage(message, type = 'success') {
+            const box = document.getElementById('messageBox');
+            box.textContent = message;
+            box.className = 'fixed top-8 left-1/2 -translate-x-1/2 p-5 rounded-xl font-bold shadow-2xl transition-all duration-300 z-50 text-lg';
+            
+            if (type === 'error') {
+                box.classList.add('bg-gradient-to-r', 'from-red-500', 'to-red-600', 'text-white');
+            } else if (type === 'warning') {
+                box.classList.add('bg-gradient-to-r', 'from-yellow-500', 'to-yellow-600', 'text-gray-900');
+            } else {
+                box.classList.add('bg-gradient-to-r', 'from-green-500', 'to-green-600', 'text-white');
+            }
+
+            box.classList.remove('opacity-0', 'hidden');
+            setTimeout(() => {
+                box.classList.add('opacity-0');
+                box.addEventListener('transitionend', () => {
+                    box.classList.add('hidden');
+                }, { once: true });
+            }, 3500);
+        }
+
+        function updateChart(categories, probabilities, classification) {
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const ctx = document.getElementById('threatChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        label: 'Probability (%)',
+                        data: probabilities,
+                        backgroundColor: categories.map(cat => {
+                            if (cat === classification) {
+                                return 'rgba(59, 130, 246, 0.8)';
+                            }
+                            return 'rgba(209, 213, 219, 0.6)';
+                        }),
+                        borderColor: categories.map(cat => {
+                            if (cat === classification) {
+                                return 'rgba(37, 99, 235, 1)';
+                            }
+                            return 'rgba(156, 163, 175, 1)';
+                        }),
+                        borderWidth: 2,
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Predicted Threat Distribution',
+                            font: { size: 18, weight: 'bold' },
+                            padding: 20
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: 'Percentage (%)', font: { size: 14, weight: 'bold' } },
+                            grid: { color: 'rgba(0, 0, 0, 0.05)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateDashboard(data) {
+            const { risk_score, detection, classification, confidence_percent, threat_categories, threat_probabilities } = data;
+            const riskLevel = getRiskLevel(risk_score);
+
+            const scoreDisplay = document.getElementById('riskScoreDisplay');
+            const levelText = document.getElementById('riskLevelText');
+
+            scoreDisplay.textContent = risk_score;
+            scoreDisplay.className = `text-7xl font-black p-6 rounded-full text-white shadow-2xl transition-all duration-500 ease-in-out ${riskLevel.color}`;
+            levelText.textContent = riskLevel.label;
+            levelText.className = `text-base mt-4 font-bold ${riskLevel.text}`;
+
+            document.getElementById('detectionStatus').textContent = detection;
+            document.getElementById('threatType').textContent = classification;
+            document.getElementById('confidence').textContent = `${confidence_percent}%`;
+
+            updateChart(threat_categories, threat_probabilities, classification);
+
+            document.getElementById('resultsContainer').classList.remove('hidden');
+        }
+
+        async function analyze() {
+            const analyzeButton = document.getElementById('analyzeButton');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            
+            analyzeButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+            document.getElementById('resultsContainer').classList.add('hidden');
+
+            let apiUrl = '';
+            let requestBody = {};
+            let isValid = true;
+
+            if (currentMode === 'url') {
+                const url = document.getElementById('urlInput').value.trim();
+                apiUrl = `${API_BASE_URL}/analyze_url`;
+                requestBody = { url: url };
+                if (!url.startsWith('http')) {
+                    showMessage('⚠️ URL must start with http:// or https://', 'warning');
+                    isValid = false;
+                }
+            } else {
+                const sentiment = document.getElementById('sentimentInput').value.trim();
+                const severity = document.getElementById('severityInput').value.trim();
+                apiUrl = `${API_BASE_URL}/analyze`;
+                requestBody = { sentiment: sentiment, severity: severity };
+
+                if (!sentiment || !severity || isNaN(parseFloat(sentiment)) || isNaN(parseInt(severity))) {
+                    showMessage('⚠️ Please enter valid numerical values', 'warning');
+                    isValid = false;
+                }
+            }
+            
+            if (!isValid) {
+                analyzeButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+                return;
+            }
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorMessage = `HTTP Status ${response.status}. `;
+                    try {
+                        const errorData = JSON.parse(errorText);
+                        errorMessage += errorData.error || "Unknown API issue.";
+                    } catch {
+                        errorMessage += "Server did not return valid JSON error.";
+                    }
+                    throw new Error(errorMessage);
+                }
+
+                const data = await response.json();
+                updateDashboard(data);
+                showMessage('✅ Analysis Complete!', 'success');
+
+            } catch (error) {
+                console.error("API Error:", error);
+                showMessage(`❌ Error: Could not process data. Ensure app.py is running. (${error.message})`, 'error');
+            } finally {
+                analyzeButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        function toggleMode(newMode) {
+            currentMode = newMode;
+            const tabUrl = document.getElementById('tabUrl');
+            const tabReport = document.getElementById('tabReport');
+            const urlContainer = document.getElementById('urlInputContainer');
+            const reportContainer = document.getElementById('reportInputContainer');
+            const inputTitle = document.getElementById('inputTitle');
+
+            if (newMode === 'url') {
+                tabUrl.classList.add('tab-active');
+                tabUrl.classList.remove('tab-inactive');
+                tabReport.classList.add('tab-inactive');
+                tabReport.classList.remove('tab-active');
+                urlContainer.classList.remove('hidden');
+                reportContainer.classList.add('hidden');
+                inputTitle.innerHTML = '<span class="mr-3 text-3xl">🎯</span> Enter URL for Analysis';
+            } else {
+                tabReport.classList.add('tab-active');
+                tabReport.classList.remove('tab-inactive');
+                tabUrl.classList.add('tab-inactive');
+                tabUrl.classList.remove('tab-active');
+                reportContainer.classList.remove('hidden');
+                urlContainer.classList.add('hidden');
+                inputTitle.innerHTML = '<span class="mr-3 text-3xl">🎯</span> Enter CTI Report Metrics';
+            }
+            document.getElementById('resultsContainer').classList.add('hidden');
+        }
+
+        document.getElementById('analyzeButton').addEventListener('click', analyze);
+        document.getElementById('tabUrl').addEventListener('click', () => toggleMode('url'));
+        document.getElementById('tabReport').addEventListener('click', () => toggleMode('report'));
+        
+        toggleMode('url');
+    </script>
+</body>
+</html>
